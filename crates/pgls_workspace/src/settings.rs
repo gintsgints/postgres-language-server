@@ -15,7 +15,7 @@ use std::{
 use tracing::{trace, warn};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
-use pgls_catalog::Snapshot;
+use pgls_catalog::{Snapshot, TransactionMode};
 use pgls_configuration::{
     ConfigurationDiagnostic, LinterConfiguration, PartialConfiguration, TypecheckConfiguration,
     database::PartialDatabaseConfiguration,
@@ -27,7 +27,8 @@ use pgls_configuration::{
     },
     inlay_hints::InlayHintsConfiguration,
     migrations::{
-        MigrationTool, MigrationVersion, MigrationsConfiguration, PartialMigrationsConfiguration,
+        MigrationTool, MigrationTransactionMode, MigrationVersion, MigrationsConfiguration,
+        PartialMigrationsConfiguration,
     },
     pglinter::PglinterConfiguration,
     semantic_tokens::SemanticTokensConfiguration,
@@ -1211,6 +1212,8 @@ pub struct MigrationSettings {
     pub after: Option<MigrationVersion>,
     pub tool: MigrationTool,
     pub lint_down: bool,
+    /// Whether the statements of a file without migration sections run in a transaction.
+    pub transaction_mode: TransactionMode,
 }
 
 impl Default for MigrationSettings {
@@ -1220,6 +1223,7 @@ impl Default for MigrationSettings {
             after: None,
             tool: MigrationTool::Plain,
             lint_down: true,
+            transaction_mode: TransactionMode::Unknown,
         }
     }
 }
@@ -1231,6 +1235,7 @@ impl From<PartialMigrationsConfiguration> for MigrationSettings {
             path: value.migrations_dir.map(PathBuf::from),
             after: value.after,
             lint_down: value.lint_down.unwrap_or(true),
+            transaction_mode: to_transaction_mode(value.transaction_mode),
         }
     }
 }
@@ -1270,6 +1275,15 @@ fn to_migration_settings(
             .map(|working_directory| working_directory.join(conf.migrations_dir)),
         after: Some(conf.after),
         lint_down: conf.lint_down,
+        transaction_mode: to_transaction_mode(conf.transaction_mode),
+    }
+}
+
+fn to_transaction_mode(mode: Option<MigrationTransactionMode>) -> TransactionMode {
+    match mode.unwrap_or_default() {
+        MigrationTransactionMode::Unknown => TransactionMode::Unknown,
+        MigrationTransactionMode::Transaction => TransactionMode::Transaction,
+        MigrationTransactionMode::Autocommit => TransactionMode::Autocommit,
     }
 }
 

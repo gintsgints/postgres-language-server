@@ -7,6 +7,7 @@ use pgls_analyser::{
     Analyser, AnalyserConfig, AnalyserParams, AnalysisResult, Direction, FileKind,
     LinterDiagnostic, LinterOptions, STOP_CHECK_INTERVAL,
 };
+use pgls_catalog::TransactionMode;
 use pgls_configuration::RuleSelector;
 use pgls_fs::PgLSPath;
 use pgls_migrations::Role;
@@ -266,6 +267,12 @@ impl WorkspaceServer {
                 search_path,
                 file_kind: self.file_kind(settings, path.as_path()),
                 sections: sections.to_vec(),
+                transaction_mode: settings
+                    .migrations
+                    .as_ref()
+                    .map_or(TransactionMode::Unknown, |migrations| {
+                        migrations.transaction_mode
+                    }),
                 typecheck,
             },
             should_stop,

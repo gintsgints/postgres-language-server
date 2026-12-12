@@ -25,6 +25,9 @@ pub struct WalkParams<'a> {
     /// The sections of a migration file, like dbmate's up and down migrations. Without sections,
     /// the whole file is one migration.
     pub sections: &'a [Unit],
+    /// Whether the statements outside of migration sections run in a transaction. The markers
+    /// of a section decide it for the section.
+    pub transaction_mode: TransactionMode,
     /// The walk visits the statements that start before `end`.
     pub end: TextSize,
     /// Whether the catalog resolves names as well as it can after statements it can't follow,
@@ -187,7 +190,7 @@ pub fn walk_statements(
                 // Each section runs in a session and transaction of its own.
                 let session = Session::new(params.search_path.to_vec()).with_transaction_mode(
                     unit.section
-                        .map_or(TransactionMode::Unknown, transaction_mode),
+                        .map_or(params.transaction_mode, transaction_mode),
                 );
                 (unit_catalog, session)
             }
@@ -726,6 +729,7 @@ mod tests {
                 catalog_base: None,
                 search_path: &[],
                 sections: &sections,
+                transaction_mode: pgls_catalog::TransactionMode::Unknown,
                 end: TextSize::of(sql),
                 best_effort: false,
                 from: None,
@@ -797,6 +801,7 @@ mod tests {
                 catalog_base: None,
                 search_path: &["public".into()],
                 sections: &[],
+                transaction_mode: pgls_catalog::TransactionMode::Unknown,
                 end: TextSize::of(sql),
                 best_effort: false,
                 from: None,
@@ -972,6 +977,7 @@ select 1;";
                 catalog_base: None,
                 search_path: &[],
                 sections: &[],
+                transaction_mode: pgls_catalog::TransactionMode::Unknown,
                 end: TextSize::of(sql),
                 best_effort: false,
                 from: None,

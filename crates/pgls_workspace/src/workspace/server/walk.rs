@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use pgls_catalog::{Catalog, CatalogBase, Origin, Snapshot};
+use pgls_catalog::{Catalog, CatalogBase, Origin, Snapshot, TransactionMode};
 use pgls_fs::PgLSPath;
 use pgls_resolve::{ColumnSource, FunctionContext, Reference};
 use pgls_text_size::{TextRange, TextSize};
@@ -34,6 +34,8 @@ pub(super) struct EditorRequest<'a> {
     pub(super) key: CacheKey,
     /// The migration sections of the document.
     sections: Vec<Unit>,
+    /// Whether the statements outside of migration sections run in a transaction.
+    transaction_mode: TransactionMode,
     context: MigrationContext,
 }
 
@@ -77,6 +79,11 @@ impl WorkspaceServer {
             snapshot,
             context: MigrationContext::new(&sections, doc.statement_ranges()),
             sections,
+            transaction_mode: settings
+                .and_then(|settings| settings.migrations.as_ref())
+                .map_or(TransactionMode::Unknown, |migrations| {
+                    migrations.transaction_mode
+                }),
         }
     }
 
@@ -179,6 +186,8 @@ impl WorkspaceServer {
                 catalog_base: Some(self.catalog_base(&request.snapshot)),
                 search_path: &request.snapshot.expand_search_path(&search_path),
                 sections,
+
+                transaction_mode: request.transaction_mode,
                 end,
                 // Editor features show what names most likely refer to, so a `DO` block or a
                 // statement that doesn't parse doesn't turn them off for the rest of the file.

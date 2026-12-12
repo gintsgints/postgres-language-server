@@ -77,6 +77,16 @@ With a migration tool:
 - goose's `-- +goose StatementBegin` and `-- +goose StatementEnd` need no setup: statements, including function bodies, are split by their SQL syntax.
 - Between goose's `-- +goose ENVSUB ON` and `-- +goose ENVSUB OFF`, goose replaces `${NAME}`, `$NAME` (and `${NAME:-default}` and the other forms of [interpolate](https://github.com/mfridman/interpolate)) with environment variables. We don't know their values, so an identifier with an expansion, like `${SCHEMA}`, `${PREFIX}_events` or `"${SCHEMA}"`, is analysed like a psql variable: as an identifier after keywords like `TABLE`, `FROM` or `REFERENCES` and before a `.`, and as a value elsewhere. Statements with an expansion in an identifier aren't typechecked. Expansions in string literals and comments stay as written, and a statement with an expansion in a string literal isn't typechecked either, since its value is unknown. The statements after it still are. A line that goose can't interpolate, like one with `${NAME:?}`, is analysed as written too. Fixes that would edit an expansion are left out, and statements with an expansion can't be executed from the editor. The formatter formats them around the expansions, which stay as written, and leaves a statement as written if it can't put them back in the same order and at the same places. This needs `"tool": "goose"`.
 
+Without sections, we don't know whether a file runs in a transaction. Migration tools usually run each migration in one, so a file with more than one statement is assumed to, and `CONCURRENTLY` is flagged in it. If your files run statement by statement, like `psql -f` runs them, set `transactionMode` to `"autocommit"`: each statement outside `BEGIN` and `COMMIT` then runs in a transaction of its own. Statements between `BEGIN` and `COMMIT`, and in function bodies, are still checked as running in a transaction. `"transaction"` says that files run in a transaction, also those with one statement. The markers of a section decide it for the section.
+
+```json
+{
+    "migrations": {
+        "transactionMode": "autocommit"
+    }
+}
+```
+
 Down sections are checked by default, since they run when you roll back. To only check the up sections, set `lintDown` to `false`. Syntax errors in down sections are still reported.
 
 ```json
