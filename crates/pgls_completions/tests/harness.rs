@@ -149,6 +149,7 @@ impl Harness {
                 catalog_base: Some(Arc::clone(&self.catalog)),
                 search_path: &search_path,
                 sections: &[],
+                transaction_mode: pgls_catalog::TransactionMode::Unknown,
                 end: TextSize::from(u32::MAX),
                 best_effort: true,
                 from: None,

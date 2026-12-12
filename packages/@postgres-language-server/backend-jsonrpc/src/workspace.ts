@@ -999,6 +999,10 @@ export interface PartialMigrationsConfiguration {
    * The migration tool that runs the migration files: "supabase", "dbmate", "goose" or "none". The marker comments of the tool split a migration file into up and down sections, which are analysed as migrations of their own: `-- migrate:up` and `-- migrate:down` of dbmate, `-- +goose Up` and `-- +goose Down` of goose. The Supabase CLI runs every file as one migration. Default: "none", every file is one migration.
    */
   tool?: MigrationTool;
+  /**
+   * Whether the statements of a file without migration sections run in a transaction: "unknown", "transaction" or "autocommit". With "autocommit", each statement outside `BEGIN` and `COMMIT` runs in a transaction of its own, like psql runs a file. With "unknown", a file with more than one statement is assumed to run in a transaction, since migration tools usually run each migration in one. The markers of a migration section decide it for the section. Default: "unknown".
+   */
+  transactionMode?: MigrationTransactionMode;
 }
 export interface PartialPglinterConfiguration {
   /**
@@ -1753,6 +1757,10 @@ export type MigrationVersion = number | string;
  * The migration tool that runs the migration files.
  */
 export type MigrationTool = "none" | "supabase" | "dbmate" | "goose";
+/**
+ * Whether the statements of a file without migration sections run in a transaction.
+ */
+export type MigrationTransactionMode = "unknown" | "transaction" | "autocommit";
 export interface PglinterRules {
   /**
    * It enables all rules.

@@ -11,7 +11,7 @@ use pgls_configuration::{
     PartialConfiguration, PartialFormatConfiguration, PartialTypecheckConfiguration,
     database::PartialDatabaseConfiguration,
     files::PartialFilesConfiguration,
-    migrations::{MigrationTool, PartialMigrationsConfiguration},
+    migrations::{MigrationTool, MigrationTransactionMode, PartialMigrationsConfiguration},
     pglinter::PartialPglinterConfiguration,
     splinter::PartialSplinterConfiguration,
 };
@@ -301,13 +301,24 @@ fn migration_diagnostics(
     lint_down: Option<bool>,
     content: &str,
 ) -> Vec<String> {
-    let mut conf = PartialConfiguration::init();
-    conf.merge_with(PartialConfiguration {
-        migrations: Some(PartialMigrationsConfiguration {
+    migrations_diagnostics(
+        PartialMigrationsConfiguration {
             tool: Some(tool),
             lint_down,
             ..Default::default()
-        }),
+        },
+        content,
+    )
+}
+
+/// The categories of the diagnostics of a migration file with the `migrations` settings, sorted.
+fn migrations_diagnostics(
+    migrations: PartialMigrationsConfiguration,
+    content: &str,
+) -> Vec<String> {
+    let mut conf = PartialConfiguration::init();
+    conf.merge_with(PartialConfiguration {
+        migrations: Some(migrations),
         ..Default::default()
     });
     let (workspace, project_key) =
@@ -413,6 +424,52 @@ DROP INDEX CONCURRENTLY IF EXISTS users_name_idx;
     assert_eq!(
         in_transaction(migration_diagnostics(MigrationTool::Goose, None, &content)),
         0
+    );
+}
+
+#[test]
+fn autocommit_runs_each_statement_on_its_own() {
+    let content = "reindex index concurrently users_email_idx;\nselect 1;\n";
+    let in_transaction = |transaction_mode| {
+        migrations_diagnostics(
+            PartialMigrationsConfiguration {
+                transaction_mode,
+                ..Default::default()
+            },
+            content,
+        )
+        .into_iter()
+        .filter(|category| category == "lint/banConcurrentIndexCreationInTransaction")
+        .count()
+    };
+
+    // Without the mode, a file with more than one statement is assumed to run in a transaction.
+    assert_eq!(in_transaction(None), 1);
+    assert_eq!(
+        in_transaction(Some(MigrationTransactionMode::Transaction)),
+        1
+    );
+    assert_eq!(
+        in_transaction(Some(MigrationTransactionMode::Autocommit)),
+        0
+    );
+}
+
+#[test]
+fn autocommit_still_flags_explicit_transactions() {
+    let content = "begin;\nreindex index concurrently users_email_idx;\ncommit;\n";
+    let categories = migrations_diagnostics(
+        PartialMigrationsConfiguration {
+            transaction_mode: Some(MigrationTransactionMode::Autocommit),
+            ..Default::default()
+        },
+        content,
+    );
+    assert!(
+        categories
+            .iter()
+            .any(|category| category == "lint/banConcurrentIndexCreationInTransaction"),
+        "{categories:?}"
     );
 }
 

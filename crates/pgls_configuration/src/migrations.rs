@@ -32,6 +32,15 @@ pub struct MigrationsConfiguration {
     /// If `false`, the down sections of migration files are not linted. Default: `true`.
     #[partial(bpaf(long("lint-down"), argument("true|false")))]
     pub lint_down: bool,
+
+    /// Whether the statements of a file without migration sections run in a transaction:
+    /// "unknown", "transaction" or "autocommit". With "autocommit", each statement outside
+    /// `BEGIN` and `COMMIT` runs in a transaction of its own, like psql runs a file. With
+    /// "unknown", a file with more than one statement is assumed to run in a transaction, since
+    /// migration tools usually run each migration in one. The markers of a migration section
+    /// decide it for the section. Default: "unknown".
+    #[partial(bpaf(long("transaction-mode"), argument("unknown|transaction|autocommit")))]
+    pub transaction_mode: Option<MigrationTransactionMode>,
 }
 
 impl Default for MigrationsConfiguration {
@@ -41,6 +50,7 @@ impl Default for MigrationsConfiguration {
             after: MigrationVersion::default(),
             tool: None,
             lint_down: true,
+            transaction_mode: None,
         }
     }
 }
@@ -61,6 +71,44 @@ impl PartialMigrationsConfiguration {
 
 /// Like the `Merge` derive of an enum: the tool of the other configuration wins.
 impl crate::Merge for MigrationTool {
+    fn merge_with(&mut self, other: Self) {
+        *self = other;
+    }
+}
+
+/// Whether the statements of a file without migration sections run in a transaction.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum MigrationTransactionMode {
+    /// Not known (default). A file with more than one statement is assumed to run in a
+    /// transaction.
+    #[default]
+    Unknown,
+    /// The statements run in a transaction.
+    Transaction,
+    /// Each statement outside `BEGIN` and `COMMIT` runs in a transaction of its own.
+    Autocommit,
+}
+
+/// The value of `--transaction-mode`.
+impl FromStr for MigrationTransactionMode {
+    type Err = &'static str;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "unknown" => Ok(Self::Unknown),
+            "transaction" => Ok(Self::Transaction),
+            "autocommit" => Ok(Self::Autocommit),
+            _ => Err(
+                "Value not supported for the transaction mode. Use 'unknown', 'transaction' or 'autocommit'.",
+            ),
+        }
+    }
+}
+
+/// Like the `Merge` derive of an enum: the mode of the other configuration wins.
+impl crate::Merge for MigrationTransactionMode {
     fn merge_with(&mut self, other: Self) {
         *self = other;
     }
@@ -149,6 +197,25 @@ mod tests {
         assert!(
             serde_json::from_str::<PartialMigrationsConfiguration>(r#"{ "after": -1 }"#).is_err()
         );
+    }
+
+    #[test]
+    fn deserializes_the_transaction_mode() {
+        let config: PartialMigrationsConfiguration =
+            serde_json::from_str(r#"{ "transactionMode": "autocommit" }"#)
+                .expect("migrations configuration should deserialize");
+        assert_eq!(
+            config.transaction_mode,
+            Some(MigrationTransactionMode::Autocommit)
+        );
+        assert!(
+            serde_json::from_str::<PartialMigrationsConfiguration>(
+                r#"{ "transactionMode": "maybe" }"#
+            )
+            .is_err()
+        );
+        let config = MigrationsConfiguration::from(PartialMigrationsConfiguration::default());
+        assert_eq!(config.transaction_mode, None);
     }
 
     #[test]

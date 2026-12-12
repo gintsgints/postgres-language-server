@@ -2594,6 +2594,32 @@
         }
       ]
     },
+    "MigrationTransactionMode": {
+      "description": "Whether the statements of a file without migration sections run in a transaction.",
+      "oneOf": [
+        {
+          "description": "Not known (default). A file with more than one statement is assumed to run in a transaction.",
+          "type": "string",
+          "enum": [
+            "unknown"
+          ]
+        },
+        {
+          "description": "The statements run in a transaction.",
+          "type": "string",
+          "enum": [
+            "transaction"
+          ]
+        },
+        {
+          "description": "Each statement outside `BEGIN` and `COMMIT` runs in a transaction of its own.",
+          "type": "string",
+          "enum": [
+            "autocommit"
+          ]
+        }
+      ]
+    },
     "MigrationVersion": {
       "description": "The version of a migration, as the configuration writes it: a number, or a string that the migration tool reads in its own format.",
       "anyOf": [
@@ -2641,6 +2667,17 @@
           "anyOf": [
             {
               "$ref": "#/definitions/MigrationTool"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transactionMode": {
+          "description": "Whether the statements of a file without migration sections run in a transaction: \"unknown\", \"transaction\" or \"autocommit\". With \"autocommit\", each statement outside `BEGIN` and `COMMIT` runs in a transaction of its own, like psql runs a file. With \"unknown\", a file with more than one statement is assumed to run in a transaction, since migration tools usually run each migration in one. The markers of a migration section decide it for the section. Default: \"unknown\".",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/MigrationTransactionMode"
             },
             {
               "type": "null"

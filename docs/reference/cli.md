@@ -350,6 +350,8 @@ Exports the database schema to JSON, for `db.schemaFile` and the WASM bindings. 
   The migration tool that runs the migration files: "supabase", "dbmate", "goose" or "none". The marker comments of the tool split a migration file into up and down sections, which are analysed as migrations of their own: `-- migrate:up` and `-- migrate:down` of dbmate, `-- +goose Up` and `-- +goose Down` of goose. The Supabase CLI runs every file as one migration. Default: "none", every file is one migration.
 - **`--lint-down`**=_`<true|false>`_ &mdash; 
   If `false`, the down sections of migration files are not linted. Default: `true`.
+- **`--transaction-mode`**=_`<unknown|transaction|autocommit>`_ &mdash; 
+  Whether the statements of a file without migration sections run in a transaction: "unknown", "transaction" or "autocommit". With "autocommit", each statement outside `BEGIN` and `COMMIT` runs in a transaction of its own, like psql runs a file. With "unknown", a file with more than one statement is assumed to run in a transaction, since migration tools usually run each migration in one. The markers of a migration section decide it for the section. Default: "unknown".
 - **`--template-syntax`**=_`<go-printf|rust-fmt|none>`_ &mdash; 
   The format strings that the files are: "go-printf" for Go's `fmt.Sprintf` (`%s`, `%d`, `%[1]v`, `%%`), "rust-fmt" for Rust's `format!` (`{}`, `{0}`, `{name}`, `{{`), or "none". The analysis reads the SQL around the placeholders. Default: "none".
 - **`--line-width`**=_`NUMBER`_ &mdash; 

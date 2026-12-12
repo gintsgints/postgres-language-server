@@ -5,7 +5,7 @@ use std::{
 };
 
 use pgls_analyse::{AnalysisFilter, AppliesTo, MetadataRegistry};
-use pgls_catalog::CatalogBase;
+use pgls_catalog::{CatalogBase, TransactionMode};
 use pgls_diagnostics::DiagnosticTags;
 use pgls_text_size::{TextRange, TextSize};
 pub use registry::visit_registry;
@@ -119,6 +119,9 @@ pub struct AnalyserParams {
     /// The sections of a migration file, like dbmate's up and down migrations. Each section is
     /// analysed as a migration of its own. Without sections, the whole file is one migration.
     pub sections: Vec<Unit>,
+    /// Whether the statements outside of migration sections run in a transaction, see
+    /// [`WalkParams::transaction_mode`].
+    pub transaction_mode: TransactionMode,
     /// Whether the rules of the typecheck group run.
     pub typecheck: bool,
 }
@@ -235,6 +238,7 @@ impl<'a> Analyser<'a> {
             catalog_base: params.catalog_base.clone(),
             search_path: &params.search_path,
             sections: &params.sections,
+            transaction_mode: params.transaction_mode,
             end: TextSize::from(u32::MAX),
             best_effort: false,
             from: None,
